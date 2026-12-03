@@ -9,7 +9,7 @@ export const products = [
   { id: 5, title: 'Навушники Sony з шумопоглинанням', price: '2 800грн', image: photo('photo-1505740420928-5e560c06d30e') },
   { id: 6, title: 'Кросівки Nike, 42 розмір', price: '2 200грн', image: photo('photo-1542291026-7eec264c27ff') },
   { id: 7, title: 'Шкіряна куртка', price: '3 900грн', image: photo('photo-1551028719-00167b16eac5') },
-  { id: 8, title: 'Диван сірий розкладний', price: '9 800грн', image: photo('photo-1555041469-a586c61ea9bc') },
+  { id: 8, title: 'Диван зелений розкладний', price: '9 800грн', image: photo('photo-1555041469-a586c61ea9bc') },
 ];
 
 export const laptop = {
