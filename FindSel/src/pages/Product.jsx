@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useStartChat } from '../hooks/useStartChat.js';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import AskSellerDialog from '../components/AskSellerDialog.jsx';
@@ -16,6 +16,9 @@ import styles from './Product.module.css';
 
 const FALLBACK = 'https://picsum.photos/seed/findsel/700/500';
 
+// id спільні для всіх типів записів, тому перевіряємо, що це саме товар
+const onlyProduct = (record) => (record.type === 'product' ? record : null);
+
 function ProductBody({ product }) {
   const navigate = useNavigate();
   const { isInCart, add } = useCart();
@@ -27,8 +30,17 @@ function ProductBody({ product }) {
 
   const inCart = isInCart(product.id);
   const category = categories.find((c) => c.id === product.category);
-  const { data: similar } = useFetch(`/products?category=${product.category}`);
-  const others = (similar ?? []).filter((p) => p.id !== product.id).slice(0, 4);
+  const selectSimilar = useCallback(
+    (all) =>
+      all
+        .filter((p) => p.status === 'active' && p.category === product.category && p.id !== product.id)
+        .slice(0, 4),
+    [product.category, product.id]
+  );
+  const { data: others } = useFetch('/items?type=product', {
+    list: true,
+    select: selectSimilar,
+  });
   const phone = product.seller.phone;
 
   const buyNow = () => {
@@ -136,7 +148,7 @@ function ProductBody({ product }) {
 
       <section className={styles.block}>
         <h2>Схожі товари</h2>
-        {others.length === 0 ? (
+        {!others || others.length === 0 ? (
           <p>Схожих товарів поки немає.</p>
         ) : (
           <div className={styles.similar}>
@@ -163,9 +175,9 @@ function ProductBody({ product }) {
 
 export default function Product() {
   const { id } = useParams();
-  const { data: product, loading, error, refetch } = useFetch(`/products/${id}`);
+  const { data: product, loading, error, refetch } = useFetch(`/items/${id}`, { select: onlyProduct });
 
-  if (error?.status === 404) return <NotFound />;
+  if (error?.status === 404 || (!loading && !error && !product)) return <NotFound />;
 
   return (
     <main className={styles.page}>

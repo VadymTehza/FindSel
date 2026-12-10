@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { markRead, sendMessage } from '../api/chats.js';
 import Status from '../components/Status.jsx';
+import { useAuth } from '../context/useAuth.js';
+import { useAction } from '../hooks/useAction.js';
 import { useFetch } from '../hooks/useFetch.js';
-import { usePost } from '../hooks/useMutation.js';
 import { formatPrice } from '../utils/formatPrice.js';
 import styles from './Chats.module.css';
 
@@ -12,66 +14,89 @@ const shortDate = (iso) => {
   const d = new Date(iso);
   return d.toDateString() === new Date().toDateString() ? time(iso) : d.toLocaleDateString('uk-UA');
 };
-const tone = (id) => styles[`c${(id % 3) + 1}`];
+const tone = (id) => styles[`c${(Number(id) % 3) + 1}`];
 
-function Dialog({ chat, onSent }) {
-  const msgs = useFetch(`/chats/${chat.id}/messages`, { interval: 3000 });
-  const send = usePost();
+// усе, що потрібно для відображення чату, рахуємо на клієнті
+function describe(chat, user) {
+  const messages = chat.messages ?? [];
+  const last = messages[messages.length - 1] ?? null;
+  const iAmBuyer = String(chat.buyerId) === String(user.id);
+  const readUpTo = (chat.reads ?? {})[user.id] ?? 0;
+  return {
+    messages,
+    last,
+    partner: (iAmBuyer ? chat.sellerName : chat.buyerName) || 'Співрозмовник',
+    partnerRole: iAmBuyer ? 'Продавець' : 'Покупець',
+    updatedAt: last?.createdAt ?? chat.createdAt,
+    unread: messages.filter((m) => String(m.fromUserId) !== String(user.id) && m.id > readUpTo).length,
+  };
+}
+
+function Dialog({ chat, user, onChanged }) {
+  const info = describe(chat, user);
+  const { messages } = info;
+  const lastId = messages.length ? messages[messages.length - 1].id : null;
+  const send = useAction((text) => sendMessage(chat.id, user, text));
   const [text, setText] = useState('');
   const endRef = useRef(null);
-  const messages = msgs.data ?? [];
+  const readKey = useRef(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [messages.length]);
+
+  // позначаємо повідомлення прочитаними
+  useEffect(() => {
+    if (info.unread === 0 || readKey.current === lastId) return;
+    readKey.current = lastId;
+    markRead(chat.id, user).then(onChanged).catch(() => {});
+  }, [info.unread, lastId, chat.id, user, onChanged]);
 
   const submit = async (e) => {
     e.preventDefault();
     const value = text.trim();
     if (!value) return;
     try {
-      await send.run(`/chats/${chat.id}/messages`, { text: value });
+      await send.run(value);
       setText('');
-      msgs.refetch();
-      onSent();
+      onChanged();
     } catch {
       // текст помилки показуємо нижче (send.error)
     }
   };
 
   return (
-    <section className={styles.dialog} aria-label={`Чат з ${chat.partner}`}>
+    <section className={styles.dialog} aria-label={`Чат з ${info.partner}`}>
       <header className={styles.head}>
-        <span className={`${styles.avatar} ${tone(chat.id)}`}>{chat.partner.charAt(0).toUpperCase()}</span>
+        <span className={`${styles.avatar} ${tone(chat.id)}`}>{info.partner.charAt(0).toUpperCase()}</span>
         <div>
-          <strong>{chat.partner}</strong>
-          <small>{chat.partnerRole}</small>
+          <strong>{info.partner}</strong>
+          <small>{info.partnerRole}</small>
         </div>
       </header>
 
-      {chat.product && (
-        <Link to={`/product/${chat.productId}`} className={styles.product}>
-          <img src={chat.product.image} alt="" />
-          <span>
-            <strong>{chat.product.title}</strong>
-            <small>{formatPrice(chat.product.price)}</small>
-          </span>
-        </Link>
-      )}
+      <Link to={`/product/${chat.productId}`} className={styles.product}>
+        <img src={chat.productImage} alt="" />
+        <span>
+          <strong>{chat.productTitle}</strong>
+          <small>{formatPrice(chat.productPrice)}</small>
+        </span>
+      </Link>
 
       <div className={styles.messages}>
-        <Status loading={msgs.loading && !msgs.data} error={msgs.error} onRetry={msgs.refetch}>
-          {messages.length === 0 && <p className={styles.hint}>Повідомлень поки немає. Напишіть перше!</p>}
-          <ol className={styles.thread}>
-            {messages.map((m) => (
-              <li key={m.id} className={`${styles.msg} ${m.fromMe ? styles.me : styles.them}`}>
+        {messages.length === 0 && <p className={styles.hint}>Повідомлень поки немає. Напишіть перше!</p>}
+        <ol className={styles.thread}>
+          {messages.map((m) => {
+            const mine = String(m.fromUserId) === String(user.id);
+            return (
+              <li key={m.id} className={`${styles.msg} ${mine ? styles.me : styles.them}`}>
                 <p>{m.text}</p>
                 <time>{time(m.createdAt)}</time>
               </li>
-            ))}
-            <li ref={endRef} aria-hidden />
-          </ol>
-        </Status>
+            );
+          })}
+          <li ref={endRef} aria-hidden />
+        </ol>
       </div>
 
       {send.error && (
@@ -90,11 +115,21 @@ function Dialog({ chat, onSent }) {
 }
 
 export default function Chats() {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const list = useFetch('/chats', { interval: 5000 });
+  const selectMine = useCallback(
+    (all) =>
+      all
+        .filter(
+          (c) => String(c.buyerId) === String(user.id) || String(c.sellerId) === String(user.id)
+        )
+        .sort((a, b) => String(describe(b, user).updatedAt).localeCompare(String(describe(a, user).updatedAt))),
+    [user]
+  );
+  const list = useFetch('/items?type=chat', { list: true, interval: 5000, select: selectMine });
   const chats = list.data ?? [];
-  const activeId = Number(params.get('chat')) || chats[0]?.id || null;
-  const active = chats.find((c) => c.id === activeId) ?? null;
+  const activeId = params.get('chat') || chats[0]?.id || null;
+  const active = chats.find((c) => String(c.id) === String(activeId)) ?? null;
 
   return (
     <main className={styles.page}>
@@ -108,26 +143,29 @@ export default function Chats() {
           )}
           <ul>
             {chats.map((c) => {
-              const unread = c.id === activeId ? 0 : c.unread;
+              const info = describe(c, user);
+              const current = String(c.id) === String(activeId);
               return (
                 <li key={c.id}>
                   <button
                     type="button"
-                    className={`${styles.item} ${c.id === activeId ? styles.current : ''}`}
+                    className={`${styles.item} ${current ? styles.current : ''}`}
                     onClick={() => setParams({ chat: c.id })}
                   >
-                    <span className={`${styles.avatar} ${tone(c.id)}`}>{c.partner.charAt(0).toUpperCase()}</span>
+                    <span className={`${styles.avatar} ${tone(c.id)}`}>{info.partner.charAt(0).toUpperCase()}</span>
                     <span className={styles.meta}>
                       <span className={styles.row}>
-                        <strong>{c.partner}</strong>
-                        <time>{shortDate(c.updatedAt)}</time>
+                        <strong>{info.partner}</strong>
+                        <time>{shortDate(info.updatedAt)}</time>
                       </span>
-                      <span className={styles.about}>{c.product?.title}</span>
+                      <span className={styles.about}>{c.productTitle}</span>
                       <span className={styles.row}>
                         <span className={styles.preview}>
-                          {c.last ? `${c.last.fromMe ? 'Ви: ' : ''}${c.last.text}` : 'Немає повідомлень'}
+                          {info.last
+                            ? `${String(info.last.fromUserId) === String(user.id) ? 'Ви: ' : ''}${info.last.text}`
+                            : 'Немає повідомлень'}
                         </span>
-                        {unread > 0 && <span className={styles.badge}>{unread}</span>}
+                        {!current && info.unread > 0 && <span className={styles.badge}>{info.unread}</span>}
                       </span>
                     </span>
                   </button>
@@ -139,7 +177,7 @@ export default function Chats() {
       </aside>
 
       {active ? (
-        <Dialog key={active.id} chat={active} onSent={list.refetch} />
+        <Dialog key={active.id} chat={active} user={user} onChanged={list.refetch} />
       ) : (
         <section className={styles.dialog}>
           <p className={styles.hint}>Оберіть чат зі списку.</p>

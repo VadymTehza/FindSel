@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { request } from '../api/client.js';
 
-// Відправлення даних на сервер (POST / PATCH / DELETE)
+// Відправлення даних на MockAPI (POST / PUT / DELETE): { run, loading, error }
 export function useMutation(method = 'POST') {
   const [state, setState] = useState({ loading: false, error: null });
 
@@ -24,4 +24,4 @@ export function useMutation(method = 'POST') {
 }
 
 export const usePost = () => useMutation('POST');
-export const usePatch = () => useMutation('PATCH');
+export const usePut = () => useMutation('PUT');

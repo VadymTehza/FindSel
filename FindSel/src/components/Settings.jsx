@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useAuth } from '../context/useAuth.js';
-import { usePatch, usePost } from '../hooks/useMutation.js';
 import Button from './Button.jsx';
 import styles from './Settings.module.css';
 
@@ -91,9 +90,10 @@ function EditableRow({ label, value, onSave, type = 'text' }) {
 }
 
 function Personal() {
-  const { user, updateUser } = useAuth();
-  const patch = usePatch();
-  const save = (field) => async (value) => updateUser(await patch.run('/users/me', { [field]: value }));
+  const { user, updateProfile } = useAuth();
+  const save = (field) => async (value) => {
+    await updateProfile({ [field]: value });
+  };
 
   return (
     <section className={styles.card}>
@@ -106,13 +106,12 @@ function Personal() {
 }
 
 function Security() {
-  const { user, updateUser } = useAuth();
-  const patch = usePatch();
-  const post = usePost();
+  const { user, updateProfile, updatePassword } = useAuth();
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const set = (k) => (e) => {
     setPw({ ...pw, [k]: e.target.value });
@@ -120,7 +119,7 @@ function Security() {
   };
   const toggle2FA = async (value) => {
     try {
-      updateUser(await patch.run('/users/me', { twoFA: value }));
+      await updateProfile({ twoFA: value });
     } catch (err) {
       setError(err.message);
     }
@@ -130,14 +129,17 @@ function Security() {
     if (!pw.current) return setError('Введіть поточний пароль');
     if (pw.next.length < 8) return setError('Новий пароль: мінімум 8 символів');
     if (pw.confirm !== pw.next) return setError('Паролі не збігаються');
+    setBusy(true);
     try {
-      await post.run('/users/me/password', { current: pw.current, next: pw.next });
+      await updatePassword(pw.current, pw.next);
       setPw({ current: '', next: '', confirm: '' });
       setError('');
       setDone(true);
     } catch (err) {
       setError(err.message);
       setDone(false);
+    } finally {
+      setBusy(false);
     }
   };
   const type = show ? 'text' : 'password';
@@ -151,7 +153,7 @@ function Security() {
             <strong>{user.twoFA ? 'Увімкнено' : 'Вимкнено'}</strong>
             <small>Код підтвердження під час входу в акаунт</small>
           </div>
-          <Switch checked={user.twoFA} onChange={toggle2FA} label="Двофакторна автентифікація" />
+          <Switch checked={Boolean(user.twoFA)} onChange={toggle2FA} label="Двофакторна автентифікація" />
         </div>
       </section>
 
@@ -179,7 +181,7 @@ function Security() {
             </small>
           )}
           <div className={styles.btns}>
-            <Button variant="primary" type="submit" disabled={post.loading}>
+            <Button variant="primary" type="submit" disabled={busy}>
               Змінити пароль
             </Button>
             {done && (

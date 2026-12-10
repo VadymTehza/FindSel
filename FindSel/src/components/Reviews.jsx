@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { addReview } from '../api/products.js';
 import { useAuth } from '../context/useAuth.js';
+import { useAction } from '../hooks/useAction.js';
 import { useFetch } from '../hooks/useFetch.js';
-import { usePost } from '../hooks/useMutation.js';
 import Button from './Button.jsx';
 import Status from './Status.jsx';
 import styles from './Reviews.module.css';
@@ -11,13 +12,13 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
 export default function Reviews({ productId }) {
   const { user } = useAuth();
-  const { data, loading, error, refetch } = useFetch(`/products/${productId}/reviews`);
-  const post = usePost();
+  const { data: product, loading, error, refetch } = useFetch(`/items/${productId}`);
+  const post = useAction((review) => addReview(productId, user, review));
   const [value, setValue] = useState(0);
   const [text, setText] = useState('');
   const [formError, setFormError] = useState('');
 
-  const list = data ?? [];
+  const list = product?.reviewList ?? [];
   const average = list.length
     ? (list.reduce((s, r) => s + r.stars, 0) / list.length).toFixed(1)
     : '—';
@@ -28,7 +29,7 @@ export default function Reviews({ productId }) {
     if (text.trim().length < 5) return setFormError('Напишіть кілька слів про товар');
     setFormError('');
     try {
-      await post.run(`/products/${productId}/reviews`, { stars: value, text });
+      await post.run({ stars: value, text });
       setValue(0);
       setText('');
       refetch();
@@ -39,7 +40,7 @@ export default function Reviews({ productId }) {
 
   return (
     <div>
-      <Status loading={loading} error={error} onRetry={refetch}>
+      <Status loading={loading && !product} error={error} onRetry={refetch}>
         <p className={styles.summary}>
           <strong>★ {average}</strong> · {list.length} відгуків
         </p>

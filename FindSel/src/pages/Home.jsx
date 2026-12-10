@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import CatalogDrawer from '../components/CatalogDrawer.jsx';
 import ProductCard from '../components/ProductCard.jsx';
@@ -16,13 +16,28 @@ export default function Home() {
   const sub = params.get('sub');
   const q = params.get('q');
 
-  const query = new URLSearchParams();
-  if (category) query.set('category', category);
-  if (sub) query.set('sub', sub);
-  if (q) query.set('q', q);
-  const qs = query.toString();
+  const path = '/items?type=product';
 
-  const { data, loading, error, refetch } = useFetch(`/products${qs ? `?${qs}` : ''}`);
+  // MockAPI фільтрує за входженням, тому остаточний відбір робимо точно на клієнті
+  const filterItems = useCallback(
+    (all) =>
+      all
+        .filter(
+          (p) =>
+            p.status === 'active' &&
+            (!category || p.category === category) &&
+            (!sub || p.sub === sub) &&
+            (!q || p.title.toLowerCase().includes(q.toLowerCase()))
+        )
+        .sort(
+          (a, b) =>
+            Number(Boolean(b.promo?.label)) - Number(Boolean(a.promo?.label)) ||
+            Number(b.id) - Number(a.id)
+        ),
+    [category, sub, q]
+  );
+
+  const { data, loading, error, refetch } = useFetch(path, { list: true, select: filterItems });
   const items = data ?? [];
   const categoryInfo = categories.find((c) => c.id === category);
 

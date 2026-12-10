@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/useAuth.js';
 import { usePost } from '../hooks/useMutation.js';
 import Button from './Button.jsx';
 import styles from './SupportSection.module.css';
@@ -19,6 +20,7 @@ export default function SupportSection() {
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(false);
   const post = usePost();
+  const { user } = useAuth();
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
@@ -31,7 +33,24 @@ export default function SupportSection() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     try {
-      await post.run('/support', form);
+      const authorId = user ? String(user.id) : '';
+      const created = new Date().toISOString();
+      await post.run('/items', {
+        type: 'support',
+        topic: form.topic,
+        email: form.email.trim(),
+        productId: '',
+        productTitle: '',
+        productImage: '',
+        productPrice: 0,
+        buyerId: authorId,
+        buyerName: form.name.trim(),
+        sellerId: '',
+        sellerName: 'Підтримка',
+        messages: [{ id: Date.now(), fromUserId: authorId || 'guest', text: form.message.trim(), createdAt: created }],
+        reads: {},
+        createdAt: created,
+      });
       setSent(true);
       setForm(EMPTY);
     } catch {
@@ -65,8 +84,8 @@ export default function SupportSection() {
             <li>
               <span aria-hidden>🕘</span>
               <div>
-                <strong>Пн-Пт 09:00–21:00, Сб 10:00–18:00</strong>
-                <small>Вихідні Неділя</small>
+                <strong>Пн-Пт 09:00–21:00</strong>
+                <small>Сб 10:00-18:00, Нд Вихідний</small>
               </div>
             </li>
           </ul>

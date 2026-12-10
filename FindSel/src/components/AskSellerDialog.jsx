@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { usePost } from '../hooks/useMutation.js';
+import { askSeller } from '../api/chats.js';
+import { useAuth } from '../context/useAuth.js';
+import { useAction } from '../hooks/useAction.js';
 import Button from './Button.jsx';
 import Modal from './Modal.jsx';
 import styles from './ListingDialogs.module.css';
 
 export default function AskSellerDialog({ product, onClose, onSent }) {
+  const { user } = useAuth();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const post = usePost();
+  const ask = useAction((value) => askSeller(user, product.id, value));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -16,7 +19,7 @@ export default function AskSellerDialog({ product, onClose, onSent }) {
       return;
     }
     try {
-      await post.run('/messages', { productId: product.id, text });
+      await ask.run(text);
       onSent();
     } catch (err) {
       setError(err.message);
@@ -42,7 +45,7 @@ export default function AskSellerDialog({ product, onClose, onSent }) {
           <Button type="button" onClick={onClose}>
             Скасувати
           </Button>
-          <Button variant="green" type="submit" disabled={post.loading}>
+          <Button variant="green" type="submit" disabled={ask.loading}>
             Надіслати
           </Button>
         </div>

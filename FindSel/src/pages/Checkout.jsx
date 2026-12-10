@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { buildOrder } from '../api/orders.js';
 import Button from '../components/Button.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { useCart } from '../context/useCart.js';
@@ -24,13 +25,7 @@ export default function Checkout() {
     if (!agree) return setError('Потрібно погодитись з умовами');
     setError('');
     try {
-      const created = await post.run('/orders', {
-        items: lines.map((l) => ({ productId: l.id, qty: l.qty })),
-        promoCode: promo ? 'FIND50' : '',
-        payment: form.payment,
-        comment: form.comment,
-        delivery: { type: form.type, city: form.city, branch: form.branch },
-      });
+      const created = await post.run('/items', buildOrder({ user, lines, promo, form }));
       clear();
       setOrder(created);
     } catch (err) {

@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+import { useAuth } from '../context/useAuth.js';
 import { useFetch } from '../hooks/useFetch.js';
 import { useStartChat } from '../hooks/useStartChat.js';
 import { formatPrice } from '../utils/formatPrice.js';
@@ -6,7 +8,15 @@ import Status from './Status.jsx';
 import styles from './MyPurchases.module.css';
 
 export default function MyPurchases() {
-  const { data, loading, error, refetch } = useFetch('/orders');
+  const { user } = useAuth();
+  const selectMine = useCallback(
+    (all) =>
+      all
+        .filter((o) => String(o.userId) === String(user.id))
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))),
+    [user.id]
+  );
+  const { data, loading, error, refetch } = useFetch('/items?type=order', { list: true, select: selectMine });
   const orders = data ?? [];
   const { start } = useStartChat();
 

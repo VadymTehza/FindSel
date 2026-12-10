@@ -1,43 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { request } from '../api/client.js';
 import { FavoritesContext } from './favoritesContext.js';
 import { useAuth } from './useAuth.js';
 
+// Обране зберігається в записі користувача (поле favorites у MockAPI)
 export default function FavoritesProvider({ children }) {
-  const { user } = useAuth();
-  const userId = user?.id;
+  const { user, updateProfile } = useAuth();
   const [ids, setIds] = useState([]);
+  const stored = user?.favorites;
 
   useEffect(() => {
-    if (!userId) {
-      setIds([]);
-      return undefined;
-    }
-    let cancelled = false;
-    request('/favorites')
-      .then((list) => !cancelled && setIds(list))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+    setIds((stored ?? []).map(String));
+  }, [stored]);
 
   const toggle = useCallback(
     async (id) => {
-      const has = ids.includes(id);
-      setIds((prev) => (has ? prev.filter((x) => x !== id) : [...prev, id]));
+      const key = String(id);
+      const next = ids.includes(key) ? ids.filter((x) => x !== key) : [...ids, key];
+      setIds(next);
       try {
-        await request(`/favorites/${id}`, { method: has ? 'DELETE' : 'POST' });
+        await updateProfile({ favorites: next });
       } catch {
-        // сервер відмовив — повертаємо попередній стан
-        setIds((prev) => (has ? [...prev, id] : prev.filter((x) => x !== id)));
+        setIds(ids); // не вдалося зберегти — повертаємо попередній стан
       }
     },
-    [ids]
+    [ids, updateProfile]
   );
 
   const value = useMemo(
-    () => ({ favorites: ids, toggle, isFavorite: (id) => ids.includes(id) }),
+    () => ({ favorites: ids, toggle, isFavorite: (id) => ids.includes(String(id)) }),
     [ids, toggle]
   );
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;

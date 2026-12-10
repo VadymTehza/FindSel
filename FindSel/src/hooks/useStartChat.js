@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { startChat } from '../api/chats.js';
 import { useAuth } from '../context/useAuth.js';
-import { usePost } from './useMutation.js';
 
 // «Написати продавцю»: створює (або знаходить) чат і відкриває його
 export function useStartChat() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const post = usePost();
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const start = async (productId) => {
     if (!user) {
@@ -17,13 +17,16 @@ export function useStartChat() {
       return;
     }
     setError('');
+    setLoading(true);
     try {
-      const chat = await post.run('/chats', { productId });
+      const chat = await startChat(user, productId);
       navigate(`/chats?chat=${chat.id}`);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
-  return { start, error, loading: post.loading };
+  return { start, error, loading };
 }

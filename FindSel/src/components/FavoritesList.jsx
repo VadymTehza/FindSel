@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useFavorites } from '../context/useFavorites.js';
 import { useStartChat } from '../hooks/useStartChat.js';
 import { useFetch } from '../hooks/useFetch.js';
@@ -11,15 +12,18 @@ import styles from './FavoritesList.module.css';
 export default function FavoritesList() {
   const { favorites } = useFavorites();
   const { start } = useStartChat();
-  const path = favorites.length ? `/products?ids=${favorites.join(',')}` : null;
-  const { data, loading, error, refetch } = useFetch(path);
-  const items = path ? (data ?? []).filter((p) => favorites.includes(p.id)) : [];
+  const selectFavorites = useCallback(
+    (all) => all.filter((p) => favorites.includes(String(p.id))),
+    [favorites]
+  );
+  const { data, loading, error, refetch } = useFetch('/items?type=product', { list: true, select: selectFavorites });
+  const items = data ?? [];
 
   return (
     <>
       <h1>Обране</h1>
       <p className={styles.sub}>Збережені товари ({favorites.length})</p>
-      <Status loading={loading && items.length === 0} error={error} onRetry={refetch}>
+      <Status loading={loading && !data} error={error} onRetry={refetch}>
         {items.length === 0 ? (
           <div className={styles.empty}>
             <p>Тут поки порожньо.</p>

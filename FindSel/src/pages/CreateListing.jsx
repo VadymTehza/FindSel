@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button.jsx';
 import { categories } from '../data/categories.js';
-import { usePost } from '../hooks/useMutation.js';
+import { createProduct } from '../api/products.js';
+import { useAuth } from '../context/useAuth.js';
+import { useAction } from '../hooks/useAction.js';
 import styles from './CreateListing.module.css';
 
 const EMPTY = { title: '', category: '', sub: '', condition: 'Вживане', description: '', price: '', city: '', image: '' };
 
 export default function CreateListing() {
   const navigate = useNavigate();
-  const post = usePost();
+  const { user } = useAuth();
+  const create = useAction((data) => createProduct(user, data));
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
 
@@ -26,7 +29,7 @@ export default function CreateListing() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     try {
-      await post.run('/products', { ...form, price: Number(form.price) });
+      await create.run(form);
       navigate('/profile/seller', {
         state: { notice: 'Оголошення створено й відправлено на модерацію. За кілька секунд воно з’явиться в каталозі.' },
       });
@@ -123,8 +126,8 @@ export default function CreateListing() {
         )}
         <div className={styles.actions}>
           <Button to="/">Скасувати</Button>
-          <Button variant="green" type="submit" disabled={post.loading}>
-            {post.loading ? 'Публікація…' : 'Опублікувати'}
+          <Button variant="green" type="submit" disabled={create.loading}>
+            {create.loading ? 'Публікація…' : 'Опублікувати'}
           </Button>
         </div>
       </form>
