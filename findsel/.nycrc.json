@@ -1,0 +1,7 @@
+{
+  "include": ["src/**/*.{js,jsx}"],
+  "exclude": ["src/**/*.cy.{js,jsx}", "src/main.jsx", "src/router.jsx"],
+  "extension": [".js", ".jsx"],
+  "reporter": ["text-summary", "html", "lcov"],
+  "report-dir": "coverage"
+}
